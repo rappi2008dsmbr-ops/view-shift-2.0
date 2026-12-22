@@ -1,66 +1,42 @@
-# viewshift_config.yaml. Hanya konfigurasi aplikasi; tidak memberi hak akses sistem.
-# Edit lewat file ini lalu Pengaturan > Muat ulang YAML. Nilai salah diganti nilai bawaan dan dicatat di Diagnostik.
+name: Build APK
 
-# 1. App Settings
-app:
-  name: "ViewShift"
-  version: "2.0.0"
+on:
+  push:
+  workflow_dispatch:
 
-# 2. Shizuku Settings
-shizuku:
-  auto_check: true
-  auto_request_permission: true
-  reconnect_attempts: 3
-  bind_timeout_seconds: 8
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
 
-# 3. Display Settings (batas ukuran terhadap layar fisik)
-display:
-  min_scale_percent: 50
-  max_scale_percent: 150
+      - name: Bongkar ViewShift.zip
+        run: |
+          if [ ! -f ViewShift.zip ]; then
+            echo "ViewShift.zip tidak ada di root repo. Unggah dulu lalu jalankan ulang."
+            ls -la
+            exit 1
+          fi
+          unzip -q -o ViewShift.zip
+          ls -la ViewShift
 
-# 4. Custom Resolution (nilai terakhir; dpi 0 = DPI perangkat)
-custom_resolution:
-  enabled: true
-  width: 1600
-  height: 900
-  dpi: 0
+      - name: Pasang Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
 
-# 5. DPI Settings
-dpi:
-  min: 120
-  max: 640
+      - name: Pasang Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
 
-# 6. App Launcher
-app_launcher:
-  enabled: true
-  selected_package: ""
-  verify_timeout_seconds: 15
+      - name: Build APK
+        run: gradle -p ViewShift :app:assembleRelease --stacktrace
 
-# 7. Presets (ratio "w:h", atau width+height piksel)
-presets:
-  - name: "Tablet View"
-    label: "4:3"
-    ratio: "4:3"
-  - name: "iPad View"
-    label: "3:2"
-    ratio: "3:2"
-  - name: "Wide Tablet"
-    label: "16:10"
-    ratio: "16:10"
-  - name: "Standard"
-    label: "16:9"
-    ratio: "16:9"
-  - name: "Ultra Wide"
-    label: "2:1"
-    ratio: "2:1"
-
-# 8. Restore Settings
-restore:
-  confirm_before_apply: true
-  safety_revert_seconds: 15
-  auto_restore_on_error: true
-
-# 9. Error Handling
-error_handling:
-  log_max_lines: 500
-  log_to_file: true
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ViewShift-apk
+          path: ViewShift/app/build/outputs/apk/release/*.apk
